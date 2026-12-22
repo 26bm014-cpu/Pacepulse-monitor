@@ -1,0 +1,163 @@
+// PACEPULSE - ESP32 UPDATED CODE
+
+#define NUM_BUTTONS 6
+
+const int buttonPins[NUM_BUTTONS] = {
+  13, 14, 16, 17, 18, 19
+};
+
+const int yellowLED = 25;
+const int redLED = 26;
+const int buzzer = 23;
+
+int responseCount[NUM_BUTTONS] = {0};
+int topicCount[10][NUM_BUTTONS] = {0};
+
+String topics[10];
+int currentTopic = 0;
+int totalTopics = 0;
+
+bool lastButtonState[NUM_BUTTONS] = {
+  HIGH, HIGH, HIGH, HIGH, HIGH, HIGH
+};
+
+void setup() {
+  Serial.begin(115200);
+
+  for (int i = 0; i < NUM_BUTTONS; i++) {
+    pinMode(buttonPins[i], INPUT_PULLUP);
+  }
+
+  pinMode(yellowLED, OUTPUT);
+  pinMode(redLED, OUTPUT);
+  pinMode(buzzer, OUTPUT);
+
+  digitalWrite(yellowLED, LOW);
+  digitalWrite(redLED, LOW);
+  digitalWrite(buzzer, LOW);
+
+  Serial.println("PACEPULSE SYSTEM READY");
+  Serial.println("Commands: TOPIC=, SHOW, REPORT, LIST, RESET, CLEARALL");
+}
+
+void loop() {
+  checkButtons();
+
+  if (Serial.available()) {
+    String command = Serial.readStringUntil('\n');
+    command.trim();
+    processCommand(command);
+  }
+}
+
+void checkButtons() {
+  for (int i = 0; i < NUM_BUTTONS; i++) {
+    bool currentState = digitalRead(buttonPins[i]);
+
+    if (lastButtonState[i] == HIGH && currentState == LOW) {
+      responseCount[i]++;
+      topicCount[currentTopic][i]++;
+
+      Serial.print("Button ");
+      Serial.print(i + 1);
+      Serial.println(" pressed");
+
+      digitalWrite(yellowLED, HIGH);
+      digitalWrite(buzzer, HIGH);
+      delay(150);
+      digitalWrite(buzzer, LOW);
+      digitalWrite(yellowLED, LOW);
+
+      delay(200);
+    }
+
+    lastButtonState[i] = currentState;
+  }
+}
+
+void processCommand(String command) {
+  if (command.startsWith("TOPIC=")) {
+    if (totalTopics < 10) {
+      topics[totalTopics] = command.substring(6);
+      currentTopic = totalTopics;
+      totalTopics++;
+
+      Serial.print("Current Topic: ");
+      Serial.println(topics[currentTopic]);
+    } else {
+      Serial.println("Maximum 10 topics reached");
+    }
+  }
+
+  else if (command == "SHOW") {
+    showResults();
+  }
+
+  else if (command == "REPORT") {
+    showTopicReport();
+  }
+
+  else if (command == "LIST") {
+    for (int i = 0; i < totalTopics; i++) {
+      Serial.print(i + 1);
+      Serial.print(". ");
+      Serial.println(topics[i]);
+    }
+  }
+
+  else if (command == "RESET") {
+    for (int i = 0; i < NUM_BUTTONS; i++) {
+      responseCount[i] = 0;
+    }
+
+    Serial.println("Response counts reset");
+  }
+
+  else if (command == "CLEARALL") {
+    for (int i = 0; i < NUM_BUTTONS; i++) {
+      responseCount[i] = 0;
+    }
+
+    for (int t = 0; t < 10; t++) {
+      for (int i = 0; i < NUM_BUTTONS; i++) {
+        topicCount[t][i] = 0;
+      }
+      topics[t] = "";
+    }
+
+    totalTopics = 0;
+    currentTopic = 0;
+
+    Serial.println("All data cleared");
+  }
+
+  else {
+    Serial.println("Invalid command");
+  }
+}
+
+void showResults() {
+  Serial.println("\n--- PACEPULSE RESULTS ---");
+
+  for (int i = 0; i < NUM_BUTTONS; i++) {
+    Serial.print("Button ");
+    Serial.print(i + 1);
+    Serial.print(": ");
+    Serial.println(responseCount[i]);
+  }
+}
+
+void showTopicReport() {
+  Serial.println("\n--- TOPIC WISE REVIEW ---");
+
+  for (int t = 0; t < totalTopics; t++) {
+    Serial.println(topics[t]);
+
+    for (int i = 0; i < NUM_BUTTONS; i++) {
+      Serial.print("Button ");
+      Serial.print(i + 1);
+      Serial.print(": ");
+      Serial.println(topicCount[t][i]);
+    }
+  }
+}
